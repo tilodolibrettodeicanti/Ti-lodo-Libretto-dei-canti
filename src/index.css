@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+:root {
+  --brand-color: #cf3c3c;
+  --brand-color-dark: #b32f2f;
+  --brand-color-soft: rgba(207, 60, 60, 0.08);
+  --brand-color-border: rgba(207, 60, 60, 0.22);
+}
+
+@layer base {
+  html {
+    font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Barriecito', cursive, system-ui;
+  }
+
+  .font-body {
+    font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+  }
+}
+
+/* Custom brand color utilities that adapt live to Admin settings */
+.bg-brand {
+  background-color: var(--brand-color);
+}
+.bg-brand-soft {
+  background-color: var(--brand-color-soft);
+}
+.text-brand {
+  color: var(--brand-color);
+}
+.border-brand {
+  border-color: var(--brand-color);
+}
+.border-brand-soft {
+  border-color: var(--brand-color-border);
+}
+.hover\:bg-brand-dark:hover {
+  background-color: var(--brand-color-dark);
+}
+.focus-visible\:ring-brand:focus-visible {
+  --tw-ring-color: var(--brand-color);
+}
+
+/* Safe area padding for notched phones */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Hide scrollbars on horizontal filter rails while keeping scrollability */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Subtle splash entrance */
+@keyframes splashLogoIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-splash-logo {
+  animation: splashLogoIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-splash-logo {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}

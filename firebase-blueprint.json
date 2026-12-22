@@ -1,0 +1,196 @@
+{
+  "entities": {
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Impostazioni globali dell'app personalizzabili dall'admin.",
+      "type": "object",
+      "properties": {
+        "appTitle": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "appSubtitle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "parishName": { "type": "string", "maxLength": 120 },
+        "welcomeMessage": { "type": "string", "maxLength": 300 },
+        "primaryColor": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "splashEnabled": { "type": "boolean" },
+        "splashDurationMs": { "type": "number" },
+        "liturgicalSeasons": { "type": "array", "description": "Max 20 stagioni liturgiche" },
+        "celebrationMoments": { "type": "array", "description": "Max 25 momenti celebrativi" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "appTitle",
+        "appSubtitle",
+        "parishName",
+        "welcomeMessage",
+        "primaryColor",
+        "splashEnabled",
+        "splashDurationMs",
+        "liturgicalSeasons",
+        "celebrationMoments",
+        "updatedAt"
+      ]
+    },
+    "Song": {
+      "title": "Song",
+      "description": "Scheda di un canto liturgico nel libretto.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "firstLetter": { "type": "string", "minLength": 1, "maxLength": 1 },
+        "textAuthor": { "type": "string", "maxLength": 120 },
+        "musicAuthor": { "type": "string", "maxLength": 120 },
+        "lyrics": { "type": "string", "minLength": 1, "maxLength": 15000 },
+        "liturgicalSeason": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "celebrationMoment": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "audioUrl": { "type": "string", "maxLength": 500, "pattern": "^(https?://.+)?$" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "firstLetter",
+        "textAuthor",
+        "musicAuthor",
+        "lyrics",
+        "liturgicalSeason",
+        "celebrationMoment",
+        "audioUrl",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LiveSetlist": {
+      "title": "LiveSetlist",
+      "description": "Elenco dei canti in diretta durante la celebrazione.",
+      "type": "object",
+      "properties": {
+        "celebrationTitle": { "type": "string", "maxLength": 120 },
+        "celebrationDate": { "type": "string", "maxLength": 60 },
+        "isActive": { "type": "boolean" },
+        "items": { "type": "array", "description": "Max 30 canti in diretta" },
+        "updatedByName": { "type": "string", "maxLength": 80 },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "celebrationTitle",
+        "celebrationDate",
+        "isActive",
+        "items",
+        "updatedByName",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    },
+    "EditorCode": {
+      "title": "EditorCode",
+      "description": "Codice di autorizzazione creato dall'admin per abilitare editor dei canti in diretta.",
+      "type": "object",
+      "properties": {
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["label", "active", "createdBy", "createdAt"]
+    },
+    "EditorAccess": {
+      "title": "EditorAccess",
+      "description": "Permesso di modifica dei canti in diretta assegnato a un utente tramite codice valido o admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "codeId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "active": { "type": "boolean" },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "codeId", "active", "grantedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Documento di ruolo amministratore.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "grantedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profilo base dell'utente (senza PII).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "contactType": { "type": "string", "enum": ["email", "phone", "google"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "contactType", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Dati personali (email e numero di cellulare) isolati nella sottocollezione privata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "phone", "updatedAt"]
+    },
+    "FavoriteSong": {
+      "title": "FavoriteSong",
+      "description": "Canto salvato tra i preferiti dell'utente.",
+      "type": "object",
+      "properties": {
+        "songId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "savedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["songId", "title", "savedAt"]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Impostazioni globali (documento singolo 'app'). Lettura pubblica, scrittura admin."
+    },
+    "/songs/{songId}": {
+      "schema": { "$ref": "#/entities/Song" },
+      "description": "Catalogo dei canti liturgici. Lettura pubblica, scrittura admin."
+    },
+    "/liveSetlist/{setlistId}": {
+      "schema": { "$ref": "#/entities/LiveSetlist" },
+      "description": "Canti in diretta della celebrazione (documento singolo 'current'). Lettura pubblica, scrittura admin o editor autorizzati."
+    },
+    "/editorCodes/{codeId}": {
+      "schema": { "$ref": "#/entities/EditorCode" },
+      "description": "Codici di accesso per abilitare gli editor dei canti in diretta."
+    },
+    "/editorAccess/{userId}": {
+      "schema": { "$ref": "#/entities/EditorAccess" },
+      "description": "Utenti autorizzati alla modifica dei canti in diretta."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Lista amministratori aggiuntivi."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profilo pubblico base dell'utente (isolato da PII)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Email e numero di cellulare dell'utente, accessibili solo al proprietario o all'admin."
+    },
+    "/users/{userId}/favorites/{songId}": {
+      "schema": { "$ref": "#/entities/FavoriteSong" },
+      "description": "Canti salvati nei preferiti dall'utente."
+    }
+  }
+}

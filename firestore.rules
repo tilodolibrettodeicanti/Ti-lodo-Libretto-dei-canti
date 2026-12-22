@@ -1,0 +1,367 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Helpers ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCodeId(id) {
+      return id is string && id.size() >= 4 && id.size() <= 32 && id.matches('^[A-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && (
+        ('email_verified' in request.auth.token && request.auth.token.email_verified == true) ||
+        ('firebase' in request.auth.token &&
+          request.auth.token.firebase.sign_in_provider == 'phone' &&
+          'phone_number' in request.auth.token &&
+          request.auth.token.phone_number is string)
+      );
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email' in request.auth.token &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email == 'tilodo.librettodeicanti@gmail.com' &&
+          request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isAuthorizedEditor() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/editorAccess/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/editorAccess/$(request.auth.uid)).data.active == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+        'appTitle', 'appSubtitle', 'parishName', 'welcomeMessage',
+        'primaryColor', 'splashEnabled', 'splashDurationMs',
+        'liturgicalSeasons', 'celebrationMoments', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'appTitle', 'appSubtitle', 'parishName', 'welcomeMessage',
+        'primaryColor', 'splashEnabled', 'splashDurationMs',
+        'liturgicalSeasons', 'celebrationMoments', 'updatedAt'
+      ]) &&
+      isValidString(data.appTitle, 1, 60) &&
+      isValidString(data.appSubtitle, 1, 100) &&
+      isValidString(data.parishName, 0, 120) &&
+      isValidString(data.welcomeMessage, 0, 300) &&
+      isValidString(data.primaryColor, 7, 7) &&
+      data.primaryColor.matches('^#[0-9a-fA-F]{6}$') &&
+      data.splashEnabled is bool &&
+      data.splashDurationMs is number &&
+      data.splashDurationMs >= 500 &&
+      data.splashDurationMs <= 5000 &&
+      isValidStringList(data.liturgicalSeasons, 20) &&
+      isValidStringList(data.celebrationMoments, 25) &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidSong(data) {
+      return data.keys().hasAll([
+        'title', 'firstLetter', 'textAuthor', 'musicAuthor', 'lyrics',
+        'liturgicalSeason', 'celebrationMoment', 'audioUrl',
+        'createdBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'firstLetter', 'textAuthor', 'musicAuthor', 'lyrics',
+        'liturgicalSeason', 'celebrationMoment', 'audioUrl',
+        'createdBy', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidString(data.title, 1, 120) &&
+      isValidString(data.firstLetter, 1, 1) &&
+      isValidString(data.textAuthor, 0, 120) &&
+      isValidString(data.musicAuthor, 0, 120) &&
+      isValidString(data.lyrics, 1, 15000) &&
+      isValidString(data.liturgicalSeason, 1, 80) &&
+      isValidString(data.celebrationMoment, 1, 80) &&
+      isValidString(data.audioUrl, 0, 500) &&
+      (data.audioUrl == '' || data.audioUrl.matches('^https?://.+')) &&
+      isValidString(data.createdBy, 1, 128) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidLiveSetlist(data) {
+      return data.keys().hasAll([
+        'celebrationTitle', 'celebrationDate', 'isActive',
+        'items', 'updatedByName', 'updatedByUid', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'celebrationTitle', 'celebrationDate', 'isActive',
+        'items', 'updatedByName', 'updatedByUid', 'updatedAt'
+      ]) &&
+      isValidString(data.celebrationTitle, 0, 120) &&
+      isValidString(data.celebrationDate, 0, 60) &&
+      data.isActive is bool &&
+      data.items is list &&
+      data.items.size() <= 30 &&
+      (data.items.size() == 0 || (
+        data.items[0] is map &&
+        data.items[0].keys().hasAll(['id', 'moment', 'title', 'songId', 'note']) &&
+        data.items[0].keys().hasOnly(['id', 'moment', 'title', 'songId', 'note']) &&
+        isValidString(data.items[0].id, 1, 64) &&
+        isValidString(data.items[0].moment, 0, 80) &&
+        isValidString(data.items[0].title, 1, 120) &&
+        isValidString(data.items[0].songId, 0, 128) &&
+        isValidString(data.items[0].note, 0, 200)
+      )) &&
+      isValidString(data.updatedByName, 0, 80) &&
+      isValidString(data.updatedByUid, 1, 128) &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidEditorCode(data) {
+      return data.keys().hasAll(['label', 'active', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['label', 'active', 'createdBy', 'createdAt']) &&
+        isValidString(data.label, 1, 80) &&
+        data.active is bool &&
+        isValidString(data.createdBy, 1, 128) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidEditorAccess(data) {
+      return data.keys().hasAll(['userId', 'displayName', 'codeId', 'active', 'grantedAt']) &&
+        data.keys().hasOnly(['userId', 'displayName', 'codeId', 'active', 'grantedAt']) &&
+        isValidId(data.userId) &&
+        isValidString(data.displayName, 1, 80) &&
+        isValidCodeId(data.codeId) &&
+        data.active is bool &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['userId', 'grantedAt']) &&
+        data.keys().hasOnly(['userId', 'grantedAt']) &&
+        isValidId(data.userId) &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'contactType', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'contactType', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isValidString(data.displayName, 1, 80) &&
+        data.contactType in ['email', 'phone', 'google'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'phone', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'phone', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isValidString(data.email, 0, 160) &&
+        isValidString(data.phone, 0, 40) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFavorite(data) {
+      return data.keys().hasAll(['songId', 'title', 'savedAt']) &&
+        data.keys().hasOnly(['songId', 'title', 'savedAt']) &&
+        isValidId(data.songId) &&
+        isValidString(data.title, 1, 120) &&
+        data.savedAt is timestamp;
+    }
+
+    // ---- Collection Rules ----
+
+    // 1. App Settings (public read for branding, admin write)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'app';
+      allow list: if false;
+      allow create, update: if isValidId(settingId) && settingId == 'app' &&
+        isValidSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if false;
+    }
+
+    // 2. Songs Catalog (public read so parishioners can browse without login, admin write)
+    match /songs/{songId} {
+      allow get: if isValidId(songId);
+      allow list: if true;
+      allow create: if isValidId(songId) &&
+        isValidSong(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isValidId(songId) &&
+        isValidSong(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'firstLetter', 'textAuthor', 'musicAuthor', 'lyrics',
+          'liturgicalSeason', 'celebrationMoment', 'audioUrl', 'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if isValidId(songId) && isAdmin();
+    }
+
+    // 3. Live Setlist (public read, admin or authorized editor write)
+    match /liveSetlist/{setlistId} {
+      allow get: if isValidId(setlistId) && setlistId == 'current';
+      allow list: if false;
+      allow create: if isValidId(setlistId) && setlistId == 'current' &&
+        isValidLiveSetlist(incoming()) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isAuthorizedEditor());
+      allow update: if isValidId(setlistId) && setlistId == 'current' &&
+        isValidLiveSetlist(incoming()) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'celebrationTitle', 'celebrationDate', 'isActive',
+          'items', 'updatedByName', 'updatedByUid', 'updatedAt'
+        ]) &&
+        (isAdmin() || isAuthorizedEditor());
+      allow delete: if false;
+    }
+
+    // 4. Editor Authorization Codes (exact-ID get for redemption, list/write admin-only)
+    match /editorCodes/{codeId} {
+      allow get: if isSignedIn() && isValidCodeId(codeId);
+      allow list: if isAdmin();
+      allow create: if isValidCodeId(codeId) &&
+        isValidEditorCode(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update: if isValidCodeId(codeId) &&
+        isValidEditorCode(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['label', 'active']) &&
+        isAdmin();
+      allow delete: if isValidCodeId(codeId) && isAdmin();
+    }
+
+    // 5. Authorized Live Editors (owner can create ONLY with valid active code; admin full control)
+    match /editorAccess/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isValidEditorAccess(incoming()) &&
+        incoming().grantedAt == request.time && (
+          isAdmin() ||
+          (
+            isVerifiedUser() &&
+            isOwner(userId) &&
+            incoming().userId == request.auth.uid &&
+            incoming().active == true &&
+            exists(/databases/$(database)/documents/editorCodes/$(incoming().codeId)) &&
+            get(/databases/$(database)/documents/editorCodes/$(incoming().codeId)).data.active == true
+          )
+        );
+      allow update: if isValidId(userId) &&
+        isValidEditorAccess(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().grantedAt == existing().grantedAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'codeId', 'active']) &&
+        isAdmin();
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 6. Admins registry
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isValidAdminRecord(incoming()) &&
+        incoming().userId == userId &&
+        incoming().grantedAt == request.time &&
+        isAdmin();
+      allow update: if false;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 7. Users (Split Collection: base profile + private PII + favorites)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isVerifiedUser() &&
+        (isOwner(userId) || isAdmin()) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isVerifiedUser() &&
+        (isOwner(userId) || isAdmin()) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'contactType', 'updatedAt']);
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && docId == 'info' && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create, update: if isValidId(userId) && docId == 'info' &&
+          isVerifiedUser() &&
+          (isOwner(userId) || isAdmin()) &&
+          isValidUserPrivateInfo(incoming()) &&
+          incoming().uid == userId &&
+          incoming().updatedAt == request.time;
+        allow delete: if isValidId(userId) && docId == 'info' && (isOwner(userId) || isAdmin());
+      }
+
+      match /favorites/{songId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(songId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) && isValidId(songId) &&
+          isVerifiedUser() &&
+          isOwner(userId) &&
+          isValidFavorite(incoming()) &&
+          incoming().songId == songId &&
+          incoming().savedAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(songId) &&
+          isVerifiedUser() &&
+          (isOwner(userId) || isAdmin());
+      }
+    }
+  }
+}

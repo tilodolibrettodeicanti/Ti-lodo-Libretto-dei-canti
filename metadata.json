@@ -1,0 +1,6 @@
+{
+  "name": "Ti lodo!",
+  "description": "Libretto digitale dei canti liturgici della parrocchia con ricerca a tutto testo, canti in diretta, preferiti e gestione admin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
